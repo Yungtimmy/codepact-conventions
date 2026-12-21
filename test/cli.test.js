@@ -141,6 +141,39 @@ test("--init aligns every starter block to a multiple of 100", () => {
 	}
 })
 
+test("--init ignores enum attributes in doc comments and strings", () => {
+	const dir = mkdtempSync(join(tmpdir(), "codepact-conv-init-comments-"))
+	try {
+		const contracts = join(dir, "contracts")
+		mkdirSync(contracts)
+		writeFileSync(
+			join(contracts, "token.rs"),
+			[
+				"/// #[contracterror]",
+				"/// pub enum Documented { A = 1 }",
+				"const TEXT: &str = \"#[contracterror] enum Quoted { A = 1 }\";",
+				"#[contracterror]",
+				"pub enum TokenError { NotInit = 100 }",
+				"",
+			].join("\n"),
+		)
+
+		const result = runCli(["--init", contracts, "--json"], { cwd: dir })
+		assert.equal(result.status, 0, result.stderr)
+		const report = JSON.parse(result.stdout)
+		assert.deepEqual(report.enums, ["TokenError"])
+		assert.deepEqual(report.ranges, { TokenError: [100, 199] })
+		assert.equal(Object.hasOwn(report.ranges, "Documented"), false)
+		assert.equal(Object.hasOwn(report.ranges, "Quoted"), false)
+
+		const config = JSON.parse(readFileSync(join(dir, "codepact.config.json"), "utf8"))
+		assert.deepEqual(Object.keys(config.ranges), ["TokenError"])
+		assert.deepEqual(config.ranges.TokenError, [100, 199])
+	} finally {
+		rmSync(dir, { recursive: true, force: true })
+	}
+})
+
 test("--init writes a starter config and keeps existing allocations", () => {
 	const dir = mkdtempSync(join(tmpdir(), "codepact-conv-init-"))
 	const previous = process.cwd()

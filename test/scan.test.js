@@ -24,6 +24,17 @@ test("ignores commented and quoted attributes", () => {
 	assert.deepEqual(findErrorEnums(source), ["Real"])
 })
 
+test("ignores attributes in doc comments and string literals", () => {
+	const source = [
+		"/// #[contracterror]",
+		"/// pub enum Documented { A = 1 }",
+		"const TEXT: &str = \"#[contracterror] enum Quoted { A = 1 }\";",
+		"#[contracterror]",
+		"pub enum Real { A = 100 }",
+	].join("\n")
+	assert.deepEqual(findErrorEnums(source), ["Real"])
+})
+
 test("deduplicates repeated enum names", () => {
 	const source = [
 		"#[contracterror]",
